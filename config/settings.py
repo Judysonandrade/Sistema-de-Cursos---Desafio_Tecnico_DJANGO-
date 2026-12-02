@@ -5,25 +5,43 @@ Django settings for config project.
 import os
 from pathlib import Path
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+
+# Caminho base do projeto
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ilnee%a42@c*-f7*si$1d8gk)@(#(dvy4bbhr4ze)5-)4)^nk-'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-# Importante para Docker: Aceitar conexões de qualquer host
-ALLOWED_HOSTS = ['*']
+# Segurança
+# Na Vercel, configure uma variável chamada SECRET_KEY.
+# O valor abaixo é apenas um fallback para desenvolvimento local.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-development-key-change-this'
+)
 
 
-# Application definition
+# DEBUG será False na Vercel e True no ambiente local,
+# a menos que a variável DEBUG seja definida manualmente.
+DEBUG = os.environ.get(
+    'DEBUG',
+    'False' if os.environ.get('VERCEL') else 'True'
+).lower() == 'true'
 
+
+# Hosts permitidos
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '.vercel.app',
+]
+
+
+# Domínios confiáveis para formulários e requisições POST
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.vercel.app',
+]
+
+
+# Aplicações instaladas
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -31,12 +49,16 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
     'rest_framework',
     'django_filters',
     'drf_yasg',
+
     'core',
 ]
 
+
+# Middlewares
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -47,14 +69,22 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+
 ROOT_URLCONF = 'config.urls'
 
+
+# Templates
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        # CORREÇÃO 1: Avisamos ao Django onde estão seus HTMLs
-        'DIRS': [BASE_DIR / 'templates'],
+
+        # Pasta global de templates
+        'DIRS': [
+            BASE_DIR / 'templates',
+        ],
+
         'APP_DIRS': True,
+
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
@@ -66,46 +96,84 @@ TEMPLATES = [
     },
 ]
 
+
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
-# CORREÇÃO 2: Configuração para usar o PostgreSQL do Docker
-
+# Banco de dados
+#
+# Na Vercel, o Django utiliza automaticamente as variáveis
+# POSTGRES_DATABASE, POSTGRES_USER, POSTGRES_PASSWORD e POSTGRES_HOST,
+# criadas pela integração com o Neon.
+#
+# No Docker ou ambiente local, utiliza:
+# DB_NAME, DB_USER, DB_PASS e DB_HOST.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('DB_NAME', 'nome_do_banco'),
-        'USER': os.environ.get('DB_USER', 'postgres'),
-        'PASSWORD': os.environ.get('DB_PASS', 'postgres'),
-        'HOST': os.environ.get('DB_HOST', 'db'), # Nome do serviço no docker-compose
-        'PORT': '5432',
+
+        'NAME': os.environ.get(
+            'POSTGRES_DATABASE',
+            os.environ.get('DB_NAME', 'nome_do_banco')
+        ),
+
+        'USER': os.environ.get(
+            'POSTGRES_USER',
+            os.environ.get('DB_USER', 'postgres')
+        ),
+
+        'PASSWORD': os.environ.get(
+            'POSTGRES_PASSWORD',
+            os.environ.get('DB_PASS', 'postgres')
+        ),
+
+        'HOST': os.environ.get(
+            'POSTGRES_HOST',
+            os.environ.get('DB_HOST', 'db')
+        ),
+
+        'PORT': os.environ.get(
+            'POSTGRES_PORT',
+            os.environ.get('DB_PORT', '5432')
+        ),
+
+        'OPTIONS': {
+            'sslmode': 'require'
+        } if os.environ.get('POSTGRES_HOST') else {},
     }
 }
 
 
-# Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
-
+# Validação de senhas
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'UserAttributeSimilarityValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'MinimumLengthValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'CommonPasswordValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'NumericPasswordValidator'
+        ),
     },
 ]
 
 
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
-
+# Internacionalização
 LANGUAGE_CODE = 'pt-br'
 
 TIME_ZONE = 'America/Sao_Paulo'
@@ -115,12 +183,18 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
+# Arquivos estáticos
+STATIC_URL = '/static/'
 
-STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
+# Tipo padrão de chave primária
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Configurações de segurança para execução na Vercel
+if os.environ.get('VERCEL'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
